@@ -4,6 +4,7 @@ import { Server } from "socket.io";
 import cors from "cors";
 
 import serverConfig from "./config/serverConfig.js";
+import roomHandler from "./handlers/room.Handlers.js";
 
 const app = express();
 app.use(cors);
@@ -17,7 +18,8 @@ const io = new Server(server, {
 });
 
 io.on("connection", (socket) => {
-  console.log("A user connected");
+  console.log("new user connected");
+  roomHandler(socket);
 
   socket.on("disconnect", () => {
     console.log("A user disconnected");
