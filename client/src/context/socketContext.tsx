@@ -22,6 +22,7 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
   const navigate = useNavigate();
 
   const [user, setUser] = useState<Peer>();
+  const [stream, setStream] = useState<MediaStream>();
 
   const fetchParticipants = (data: {
     roomId: string;
@@ -33,8 +34,19 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
     );
   };
 
+  const fetchUserStream = async () => {
+    const userStream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: true,
+    });
+    setStream(userStream);
+  };
+
   useEffect(() => {
     const userId = UUIDv4();
+    fetchUserStream().catch((error) =>
+      console.error("[Socket] Failed to fetch user stream", error),
+    );
     const newPeer = new Peer();
     setUser(newPeer);
 
@@ -68,7 +80,7 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
   }, [navigate]);
 
   return (
-    <SocketContext.Provider value={{ socket, user }}>
+    <SocketContext.Provider value={{ socket, user, stream }}>
       {children}
     </SocketContext.Provider>
   );
