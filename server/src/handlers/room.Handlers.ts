@@ -33,6 +33,9 @@ const roomHandler = (socket: Socket) => {
       );
     }
 
+    socket.emit("ready");
+    socket.to(roomId).emit("user-joined", { peerId });
+
     socket.emit("get-participants", {
       roomId,
       participants: rooms[roomId] || [],

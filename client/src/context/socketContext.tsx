@@ -1,8 +1,10 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useReducer, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import SocketIoClient from "socket.io-client";
-import { Peer } from "peerjs";
+import { Peer, type MediaConnection } from "peerjs";
 import { v4 as UUIDv4 } from "uuid";
+import { addPeerAction } from "../Actions/peerAction";
+import { peerReducer } from "../Reducers/peerReducer";
 
 const ws_server_url = import.meta.env.VITE_WS_SERVER_URL as string;
 
@@ -23,6 +25,9 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
 
   const [user, setUser] = useState<Peer>();
   const [stream, setStream] = useState<MediaStream>();
+  const [peers, dispatch] = useReducer(peerReducer, {});
+  const [isPeerOpen, setIsPeerOpen] = useState(false);
+  const [isRtcReady, setIsRtcReady] = useState(false);
 
   const fetchParticipants = (data: {
     roomId: string;
@@ -55,6 +60,15 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
 
     setUser(newPeer);
 
+    const handlePeerOpen = (peerId: string) => {
+      console.log(`[Peer] Client ${peerId} connected to PeerJS`);
+      setIsPeerOpen(true);
+    };
+
+    const handlePeerClose = () => {
+      setIsPeerOpen(false);
+    };
+
     const enterRoom = (roomId: string) => {
       console.log(
         `[Socket] Client ${userId} received room-created event for room ${roomId}`,
@@ -71,12 +85,19 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
     };
 
     // we will listen to the "room-created" event emitted by the server and navigate to the room page with the roomId
+    newPeer.on("open", handlePeerOpen);
+    newPeer.on("close", handlePeerClose);
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
     socket.on("room-created", enterRoom);
     socket.on("get-participants", fetchParticipants);
 
     return () => {
+      newPeer.off("open", handlePeerOpen);
+      newPeer.off("close", handlePeerClose);
+      newPeer.destroy();
+      setIsPeerOpen(false);
+      setIsRtcReady(false);
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("room-created", enterRoom);
@@ -84,8 +105,43 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
     };
   }, [navigate]);
 
+  useEffect(() => {
+    if (!user || !stream || !isPeerOpen) {
+      setIsRtcReady(false);
+      return;
+    }
+
+    const handleUserJoined = ({ peerId }: { peerId: string }) => {
+      const call = user.call(peerId, stream);
+      console.log("Calling the new peer", peerId);
+      call.on("stream", (stream) => {
+        dispatch(addPeerAction(peerId, stream));
+      });
+    };
+
+    const handleIncomingCall = (call: MediaConnection) => {
+      console.log("receving a call");
+      call.answer(stream);
+      call.on("stream", (stream) => {
+        dispatch(addPeerAction(call.peer, stream));
+      });
+    };
+
+    socket.on("user-joined", handleUserJoined);
+    user.on("call", handleIncomingCall);
+    setIsRtcReady(true);
+
+    return () => {
+      setIsRtcReady(false);
+      socket.off("user-joined", handleUserJoined);
+      user.off("call", handleIncomingCall);
+    };
+  }, [isPeerOpen, stream, user]);
+
   return (
-    <SocketContext.Provider value={{ socket, user, stream }}>
+    <SocketContext.Provider
+      value={{ socket, user, stream, peers, isRtcReady }}
+    >
       {children}
     </SocketContext.Provider>
   );
