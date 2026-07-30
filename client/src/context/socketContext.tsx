@@ -47,7 +47,12 @@ export const SocketProvider: React.FC<Props> = ({ children }) => {
     fetchUserStream().catch((error) =>
       console.error("[Socket] Failed to fetch user stream", error),
     );
-    const newPeer = new Peer();
+    const newPeer = new Peer(userId, {
+      host: "localhost",
+      port: 9000,
+      path: "/mypeer",
+    });
+
     setUser(newPeer);
 
     const enterRoom = (roomId: string) => {
