@@ -1,12 +1,17 @@
-import React, { useContext } from "react";
+import React, { useContext, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { SocketContext } from "../context/socketContext";
 
 const Room: React.FC = () => {
   const { roomId } = useParams();
-  const { socket } = useContext(SocketContext);
+  const { socket, user } = useContext(SocketContext);
 
-  console.log("Room ID:", roomId); // Log the roomId to the console for debugging
+  useEffect(() => {
+    if (user) {
+      console.log(`[Socket] Joining room ${roomId} as peer ${user._id}`);
+      socket.emit("join-room", { roomId, peerId: user._id });
+    }
+  }, [roomId, user, socket]);
   return <div>Room: {roomId}</div>;
 };
 

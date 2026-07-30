@@ -18,11 +18,11 @@ const io = new Server(server, {
 });
 
 io.on("connection", (socket) => {
-  console.log("new user connected");
+  console.log(`[Socket] user connected: ${socket.id}`);
   roomHandler(socket);
 
   socket.on("disconnect", () => {
-    console.log("A user disconnected");
+    console.log(`[Socket] user disconnected: ${socket.id}`);
   });
 });
 

@@ -6,7 +6,6 @@ const CreateRoom: React.FC = () => {
   const { socket } = useContext(SocketContext);
 
   const initRoom = () => {
-    console.log("Creating a new room");
     socket.emit("room-created");
   };
 
